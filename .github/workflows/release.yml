@@ -1,0 +1,39 @@
+name: Publicar descarga directa
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Etiqueta de la versión (ej. v0.7.0)'
+        required: true
+      win_run:
+        description: 'ID de la ejecución de Build Windows'
+        required: true
+      mac_run:
+        description: 'ID de la ejecución de Build macOS'
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar instaladores de las compilaciones
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p out win mac
+          gh run download ${{ inputs.win_run }} -R "$GITHUB_REPOSITORY" -D win
+          gh run download ${{ inputs.mac_run }} -R "$GITHUB_REPOSITORY" -D mac
+          find win mac -type f -exec cp {} out/ \;
+          ls -l out
+      - name: Crear la versión con los archivos
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ inputs.tag }}" out/* -R "$GITHUB_REPOSITORY" --target main \
+            --title "YREN LIVE ${{ inputs.tag }}" \
+            --notes "Instaladores de YREN LIVE ${{ inputs.tag }}. Windows: archivo .exe. Mac: archivo .dmg (sin firmar)."
